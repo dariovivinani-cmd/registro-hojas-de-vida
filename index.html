@@ -1,0 +1,140 @@
+ <!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+    <title>Registro de Mantenimiento</title>
+
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1a392a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="icono-192.png">
+
+    <style>
+        /* Mantenemos tu excelente estilo original */
+        body { background-color: #1a392a; font-family: Arial, sans-serif; color: white; display: flex; justify-content: center; padding: 20px; }
+        .form-container { background-color: #2d5a42; padding: 30px; border-radius: 10px; width: 100%; max-width: 500px; box-shadow: 0px 4px 15px rgba(0,0,0,0.3); }
+        label { display: block; margin-top: 15px; font-weight: bold; }
+        input, select, textarea { width: 100%; padding: 12px; margin-top: 5px; border-radius: 5px; border: none; background-color: white; color: #333; box-sizing: border-box; font-size: 16px; }
+        
+        /* Estilos de botones */
+        .btn-group { display: flex; gap: 10px; margin-top: 25px; }
+        #btn { flex: 2; padding: 15px; background-color: #4CAF50; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; font-weight: bold; }
+        #btnLimpiar { flex: 1; padding: 15px; background-color: #6c757d; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; }
+        button:hover { opacity: 0.9; }
+        button:disabled { background-color: #888; cursor: not-allowed; }
+        #estado { margin-top: 15px; text-align: center; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="form-container">
+    <h2>Registro de Actividades</h2>
+    <form id="formManto">
+        <label>Nombre de la Pestaña (ID Destino):</label>
+        <input type="text" name="sheetName" placeholder="Ej: Hoja 1" required>
+
+        <label>Fecha:</label>
+        <input type="date" id="fechaCampo" name="fecha" required>
+
+        <label>Duración:</label>
+        <input type="text" name="duracion" placeholder="Ej: 2 horas" required>
+
+        <label>Responsable:</label>
+        <input type="text" name="responsable" required>
+
+        <label>Tipo:</label>
+        <select name="tipo" required>
+            <option value="">Seleccione...</option>
+            <option value="preventivo">Preventivo</option>
+            <option value="correctivo">Correctivo</option>
+            <option value="programado">Programado</option>
+        </select>
+
+        <label>Descripción:</label>
+        <textarea name="descripcion" rows="3" required></textarea>
+
+        <label>Foto Antes (Opcional):</label>
+        <input type="file" id="fAntes" accept="image/*">
+
+        <label>Foto Después (Opcional):</label>
+        <input type="file" id="fDespues" accept="image/*">
+
+        <div class="btn-group">
+            <button type="submit" id="btn">Enviar Registro</button>
+            <button type="button" id="btnLimpiar">Limpiar</button>
+        </div>
+    </form>
+    <div id="estado"></div>
+</div>
+
+<script>
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwqV7ygGQM1n87sjxJdEGfpDz2VYvWA27wWzea_GoJrXLHgn8xhCAoB612VaSbRIl_PBA/exec"; 
+
+    // Registro de Service Worker para permitir instalación (AJUSTE 4)
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('sw.js').catch(err => console.log('SW error', err));
+        });
+    }
+
+    window.onload = function() {
+        const hoy = new Date().toISOString().split('T')[0];
+        document.getElementById('fechaCampo').value = hoy;
+    };
+
+    document.getElementById('btnLimpiar').addEventListener('click', function() {
+        if(confirm("¿Deseas borrar todos los campos del formulario?")) {
+            document.getElementById('formManto').reset();
+            const hoy = new Date().toISOString().split('T')[0];
+            document.getElementById('fechaCampo').value = hoy;
+            document.getElementById('estado').innerText = "";
+        }
+    });
+
+    const toBase64 = file => new Promise((resolve, reject) => {
+        if (!file) return resolve("");
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = error => reject(error);
+    });
+
+    document.getElementById('formManto').addEventListener('submit', async function(e) {
+        e.preventDefault(); 
+        const btn = document.getElementById('btn');
+        const estado = document.getElementById('estado');
+        btn.disabled = true;
+        estado.style.color = "white";
+        estado.innerText = "Enviando datos...";
+
+        try {
+            const formData = new FormData(this);
+            const payload = Object.fromEntries(formData.entries());
+            payload.fotoAntes = await toBase64(document.getElementById('fAntes').files[0]);
+            payload.fotoDespues = await toBase64(document.getElementById('fDespues').files[0]);
+
+            await fetch(WEB_APP_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                body: new URLSearchParams(payload)
+            });
+
+            estado.style.color = "#afffaf";
+            estado.innerText = "¡Registro enviado con éxito!";
+            this.reset();
+            document.getElementById('fechaCampo').value = new Date().toISOString().split('T')[0];
+
+        } catch (err) {
+            estado.style.color = "#ff8888";
+            estado.innerText = "Error: " + err.message;
+        } finally {
+            btn.disabled = false;
+        }
+    });
+</script>
+
+</body>
+</html>
